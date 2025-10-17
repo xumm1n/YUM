@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>오늘의 KISH 급식</title>
+<style>
+  :root{
+    --bg:#fffaf5;
+    --peach:#f5c6a5;
+    --peach-2:#f8d8b3;
+    --card:#fff4eb;
+    --text:#333;
+    --accent:#5c3a0b;
+  }
+  html,body{height:100%;margin:0;font-family:Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans KR', sans-serif;background:var(--bg);color:var(--text)}
+  header{background:var(--peach-2);display:flex;justify-content:space-between;align-items:center;padding:12px 16px;box-shadow:0 2px 6px rgba(0,0,0,0.06)}
+  h1{margin:0;font-size:1.25rem;color:var(--accent)}
+  #menuBtn{background:none;border:none;font-size:1.5rem;cursor:pointer;color:var(--accent)}
+  #sideMenu{position:fixed;right:-260px;top:0;width:260px;height:100%;background:#fde8cd;padding-top:70px;transition:right .28s;box-shadow:-6px 0 18px rgba(0,0,0,0.06);z-index:40}
+  #sideMenu.show{right:0}
+  #sideMenu ul{list-style:none;padding:0;margin:0}
+  #sideMenu li{padding:12px 18px}
+  #sideMenu a{text-decoration:none;color:var(--accent);font-weight:700}
+
+  main{padding:18px;max-width:1100px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+  .card{background:var(--card);padding:12px;border-radius:12px;box-shadow:0 4px 10px rgba(2,6,23,0.04);cursor:pointer;transition:transform .15s}
+  .card:hover{transform:translateY(-6px)}
+  .card h3{margin:0 0 8px 0;font-size:1rem;color:var(--accent)}
+  .card p{margin:0;color:#4b4b4b;font-size:0.95rem;line-height:1.3}
+
+  /* modal */
+  #detailModal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);z-index:60}
+  #detailModal.show{display:flex}
+  .modal{width:92%;max-width:540px;background:#fff;border-radius:12px;padding:16px;box-shadow:0 8px 30px rgba(2,6,23,0.12);max-height:86vh;overflow:auto}
+  .modal .row{display:flex;gap:8px;align-items:center;margin:8px 0}
+  .modal h2{margin:0 0 8px 0;color:var(--accent)}
+  .meal-block{background:#fff9f2;padding:10px;border-radius:8px;border:1px solid #fff0e6;margin-bottom:8px}
+  .meal-block small{color:#777}
+
+  /* stars */
+  .stars{font-size:1.6rem;display:flex;gap:6px}
+  .stars span{cursor:pointer;opacity:.35;transition:opacity .12s;user-select:none}
+  .stars span.active{opacity:1;color:#f5b642}
+
+  textarea, input, select{width:100%;padding:8px;border-radius:8px;border:1px solid #ddd;resize:vertical;font-size:0.95rem}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .btn{background:var(--peach);border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:700}
+  .btn.cancel{background:#eee;color:#333}
+
+  /* reviews as post-its */
+  .stickies{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+  .sticky{min-width:120px;max-width:220px;padding:10px;border-radius:8px;box-shadow:0 6px 12px rgba(2,6,23,0.08);color:#111;white-space:pre-wrap;font-size:0.95rem}
+  .sticky small{display:block;margin-top:8px;color:#333a; font-size:0.8rem}
+
+  /* board */
+  #boardSection{max-width:1100px;margin:18px auto;padding:0 18px}
+  .board-head{display:flex;justify-content:space-between;align-items:center}
+  .form-card{background:var(--card);padding:12px;border-radius:12px;margin-top:12px;box-shadow:0 6px 12px rgba(2,6,23,0.04)}
+  .board-grid{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+
+  /* toast */
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:28px;background:#222;color:#fff;padding:10px 14px;border-radius:10px;opacity:0;transition:opacity .18s;z-index:90}
+
+  @media(min-width:900px){
+    .modal{max-width:700px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>오늘의 KISH 급식</h1>
+  <button id="menuBtn" aria-label="메뉴">☰</button>
+</header>
+
+<nav id="sideMenu" aria-hidden="true">
+  <ul>
+    <li><a href="#" id="showMeals">이번 달 급식표 보기</a></li>
+    <li><a href="#" id="showBoard">급식 희망사항</a></li>
+  </ul>
+</nav>
+
+<main id="mealSection" aria-live="polite"></main>
+
+<!-- Board section (hidden by default) -->
+<section id="boardSection" class="hidden" aria-live="polite">
+  <div class="board-head">
+    <h2>💭 급식 희망사항 게시판</h2>
+    <div style="font-size:0.9rem;color:#555">카테고리: 메뉴 제안 / 불편사항 / 칭찬</div>
+  </div>
+
+  <div class="form-card">
+    <label>
+      <select id="boardCategory">
+        <option value="메뉴 제안">🍜 메뉴 제안</option>
+        <option value="불편사항">😕 불편사항</option>
+        <option value="칭찬">😊 칭찬</option>
+      </select>
+    </label>
+    <label style="display:block;margin-top:8px">
+      <input id="boardTitle" placeholder="제목을 입력하세요" />
+    </label>
+    <label style="display:block;margin-top:6px">
+      <textarea id="boardContent" rows="3" placeholder="내용을 입력하세요"></textarea>
+    </label>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button id="submitBoard" class="btn">등록하기</button>
+      <button id="clearBoard" class="btn cancel">전체 지우기</button>
+    </div>
+  </div>
+
+  <div id="boardGrid" class="board-grid" aria-live="polite"></div>
+</section>
+
+<!-- Modal for day detail & review -->
+<div id="detailModal" role="dialog" aria-modal="true">
+  <div class="modal" role="document">
+    <h2 id="mealDate">10/20</h2>
+    <div id="mealDetails" class="meal-block"></div>
+
+    <div class="row">
+      <div style="flex:1">
+        <div style="font-size:0.9rem;color:#666;margin-bottom:6px">별점</div>
+        <div class="stars" id="stars" aria-label="별점 선택"></div>
+      </div>
+      <div style="width:120px">
+        <div style="font-size:0.9rem;color:#666;margin-bottom:6px">포스트잇 색</div>
+        <input type="color" id="stickyColor" value="#fff59a" title="포스트잇 색 선택" />
+      </div>
+    </div>
+
+    <textarea id="comment" rows="3" placeholder="한줄평을 입력하세요 (최대 120자)" maxlength="120" style="margin-top:8px"></textarea>
+
+    <div class="controls">
+      <button id="saveReview" class="btn">등록</button>
+      <button id="cancelReview" class="btn cancel">취소</button>
+    </div>
+
+    <div id="reviewsTitle" style="margin-top:12px;color:#555;font-weight:700">한줄평</div>
+    <div id="reviews" class="stickies" aria-live="polite"></
